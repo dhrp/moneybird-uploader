@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moneybird-upload"
+version = "0.1.0"
+description = "Upload invoice files to the Moneybird inbox (typeless documents)"
+requires-python = ">=3.9"
+dependencies = ["requests>=2.31"]
+
+[project.scripts]
+moneybird-upload = "moneybird_upload:main"
