@@ -2,14 +2,6 @@
 
 Turn any folder into an automatic invoice dropzone with zero clicks. Moneybird Uploader watches a folder and instantly uploads any new files to your Moneybird inbox. No more manual uploads, no more forgetting invoices—just save files to a folder and let Moneybird's AI handle the rest.
 
-It’s the fastest way to integrate Moneybird into your existing workflow.
-
-```bash
-# Add files to the folder → they’re instantly uploaded
-save invoice_001.pdf to ~/Dropbox/UploadToMoneybird/
-📁 invoice_001.pdf → ✅ uploaded to Moneybird inbox
-```
-
 ## 🚀 Automatic Uploads on Save
 
 The star feature: **upload anything the moment it lands in a folder**.
@@ -20,27 +12,23 @@ The star feature: **upload anything the moment it lands in a folder**.
 
 No waiting for email, no remembering to drag-and-drop, no web interface clicking. Set it up once and it works forever.
 
-![Automatic folder watching in action](https://placehold.co/800x400?text=Hot+Folder+Magic)
-
 ## How It Works
 
 ✨ **Watch a Folder** → 📤 **Auto-upload Files** → 🧠 **Moneybird Recognizes Invoice Data** → 📋 **Review in Moneybird Web**
+### 1. macOS: Add a Folder Action (Recommended)
 
-### 1. macOS: Add a Folder Action
-
+#### Step 1: Install the Tool
+Run the install script to set up pipx (if needed) and install the tool:
 ```bash
-# Install once to get the moneybird-upload command with pipx
-export PIPX_HOME=/usr/local/pyenv/versions/pipx_bins
-curl -sSL https://install.python-poetry.org | python3 -  # if you don't have pipx yet
-pipx install --force ./  # or use your preferred installation method
-
-# Configure Moneybird credentials
-mkdir -p ~/.config/moneybird-uploader
-./macos/install.sh  # sets up config and permissions
+./macos/install.sh
 ```
 
-Then create a Folder Action in macOS Automator:
+This will:
+- Install pipx if missing
+- Install moneybird-upload in an isolated environment
+- Set up your Moneybird credentials
 
+#### Step 2: Create a Folder Action in Automator
 1. Open **Automator** → New Document → **Folder Action**
 2. Set folder to your invoice dropzone
 3. Add a **Run Shell Script** action:
@@ -52,15 +40,38 @@ Then create a Folder Action in macOS Automator:
 
 🎉 **Done!** Now any file dropped into that folder is instantly uploaded.
 
-### 2. Windows & Linux: Use The Python Package
+#### Folder Action Script (Ready to Use)
+
+For convenience, a ready-made script is included:
+```bash
+# Copy this into your Automator action
+#!/bin/bash
+UPLOAD_BIN="~/.local/bin/moneybird-upload"
+CONFIG_DIR="~/.config/moneybird-upload"
+LOG="$CONFIG_DIR/upload.log"
+
+mkdir -p "$CONFIG_DIR"
+
+for f in "$@"; do
+  [ -f "$f" ] || continue
+  echo "$(date '+%Y-%m-%d %H:%M:%S') uploading: $f" >>"$LOG"
+  if "$UPLOAD_BIN" "$f" >>"$LOG" 2>&1; then
+    notify-send "Moneybird upload" "$(basename "$f") is uploaded to Moneybird"
+  else
+    notify-send "Moneybird upload" "Upload FAILED: $(basename "$f") - see upload.log"
+  fi
+done
+```
+
+### 2. Windows & Linux: Use the Python Package
 
 The folder-watching is macOS-focused, but the core **upload engine works everywhere**:
 
 ```bash
-# Everyone can install the Python package
+# Install the Python package
 pip install moneybird-upload
-# or
-pipx install moneybird-upload  # recommended
+# or (recommended for isolation)
+pipx install moneybird-upload
 
 # Then use it in any script
 moneybird-upload /path/to/invoice.pdf
@@ -84,14 +95,14 @@ for file in *.pdf; do moneybird-upload "$file"; done
 Moneybird accepts most common invoice formats:
 - ✅ PDF (best quality for OCR)
 - ✅ JPG / JPEG
-- ✅ PNG  
+- ✅ PNG
 - ✅ TIFF
 - ✅ WebP
 - Any file Moneybird’s API recognizes
 
 ## Configuration
 
-All settings live in `~/.config/moneybird-uploader/.env` (create it if missing):
+All settings live in `~/.config/moneybird-uploader/.env` (created automatically by the install script):
 
 ```bash
 # Required
@@ -128,24 +139,6 @@ fi
 Moneybird has API rate limits. The tool automatically retries if you hit 429 errors:
 - Max 3 retries with exponential backoff
 - Configurable via `MAX_RETRIES_ON_429` in code
-
-## 📦 Package Management
-
-For best results, install with **pipx** (best for isolation):
-
-```bash
-# Install pipx if you don't have it
-curl -sSL https://install.python-poetry.org | python3 -  # or use Homebrew: brew install pipx
-pipx ensurepath
-
-# Install Moneybird Uploader
-git clone https://github.com/your-username/moneybird-uploader.git
-cd moneybird-uploader
-pipx install .
-
-# Or directly from GitHub
-pipx install git+https://github.com/your-username/moneybird-uploader.git
-```
 
 ## File Structure
 
