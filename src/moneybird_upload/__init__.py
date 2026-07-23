@@ -15,6 +15,7 @@ Configuration is read from the environment, or from a .env file (default:
 """
 
 import argparse
+import errno
 import json
 import mimetypes
 import os
@@ -26,6 +27,7 @@ import requests
 
 API_BASE = os.environ.get("MONEYBIRD_API_BASE", "https://moneybird.com/api/v2")
 MAX_RETRIES_ON_429 = 3
+MAX_FILE_READ_RETRIES = 5
 
 
 class MoneybirdError(Exception):
@@ -114,14 +116,46 @@ def create_typeless_document(session: requests.Session, administration_id: str) 
     return str(response.json()["id"])
 
 
+def read_file_bytes_with_retry(file_path: Path) -> bytes:
+    """Read a file with retry for transient cloud-sync/read-lock errors."""
+    retryable_errnos = {errno.EAGAIN, errno.EDEADLK}
+    last_error: OSError | None = None
+
+    for attempt in range(MAX_FILE_READ_RETRIES + 1):
+        try:
+            return file_path.read_bytes()
+        except OSError as exc:
+            last_error = exc
+            if exc.errno not in retryable_errnos or attempt == MAX_FILE_READ_RETRIES:
+                break
+            sleep_for = 1 + attempt
+            print(
+                f"File not ready yet ({file_path.name}), retrying in {sleep_for}s...",
+                file=sys.stderr,
+            )
+            time.sleep(sleep_for)
+
+    if last_error is not None and last_error.errno in retryable_errnos:
+        raise MoneybirdError(
+            "Could not read the file for upload after multiple retries. "
+            "If this file is in Dropbox/iCloud/OneDrive, make sure it is fully downloaded "
+            f"to this Mac first: {file_path}"
+        ) from last_error
+
+    if last_error is not None:
+        raise MoneybirdError(f"Could not read file {file_path}: {last_error}") from last_error
+
+    raise MoneybirdError(f"Could not read file {file_path}")
+
+
 def upload_attachment(
     session: requests.Session, administration_id: str, document_id: str, file_path: Path
 ) -> None:
     url = f"{API_BASE}/{administration_id}/documents/typeless_documents/{document_id}/attachments.json"
     content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
-    with file_path.open("rb") as handle:
-        files = {"file": (file_path.name, handle, content_type)}
-        response = request_with_retry(session, "POST", url, files=files)
+    file_bytes = read_file_bytes_with_retry(file_path)
+    files = {"file": (file_path.name, file_bytes, content_type)}
+    response = request_with_retry(session, "POST", url, files=files)
     check_response(response, "Uploading the attachment")
 
 

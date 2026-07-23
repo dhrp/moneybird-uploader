@@ -170,6 +170,11 @@ moneybird-uploader/
 - Run `chmod +x ~/.local/bin/moneybird-upload`
 - Ensure `~/.config/moneybird-uploader/.env` is readable
 
+❌ **`OSError: [Errno 11] Resource deadlock avoided`?**
+- Usually means a cloud-synced file (Dropbox/iCloud/OneDrive) is still a placeholder or still downloading
+- Mark the file/folder as "Available offline" first, then retry
+- Newer versions of this tool auto-retry file reads before upload
+
 ## License & Support
 
 **MIT License** – free to use and modify.
